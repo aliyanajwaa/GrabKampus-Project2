@@ -57,6 +57,10 @@ fun GrabKampusApp(
                         else -> navController.navigate(Routes.booking(serviceType))
                     }
                 },
+                onDestinationSelected = { destination ->
+                    viewModel.updateDestination(destination)
+                    navController.navigate(Routes.booking("Rides"))
+                },
                 onOpenMenu = { restaurantId ->
                     navController.navigate(Routes.menu(restaurantId))
                 },

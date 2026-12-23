@@ -13,12 +13,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -27,6 +29,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
@@ -61,10 +64,19 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+// Model ringkas untuk item cadangan carian
+private data class SearchItem(
+    val title: String,
+    val category: String,      // "Food", "Ride", atau "Remote"
+    val emoji: String,
+    val restaurantId: Int? = null
+)
+
 @Composable
 fun GrabKampusHome(
     activityCount: Int,
     onServiceClick: (String) -> Unit,
+    onDestinationSelected: (String) -> Unit,
     onOpenMenu: (Int) -> Unit,
     onMomentsClick: () -> Unit,
     onActivityClick: () -> Unit,
@@ -72,6 +84,40 @@ fun GrabKampusHome(
 ) {
     var searchInput by rememberSaveable { mutableStateOf("") }
     var resultText by rememberSaveable { mutableStateOf("Where to today?") }
+
+    // Senarai cadangan automatik mengikut restoran, lokasi Bangi/UKM & gig
+    val allSuggestions = remember {
+        listOf(
+            // Makanan / Restoran sebenar dalam GrabKampus
+            SearchItem("Kafe Siswa UKM - Tomyam & Seafood", "Food", "🍜", restaurantId = 1),
+            SearchItem("Burger Bangi - Gateway UKM", "Food", "🍔", restaurantId = 2),
+            SearchItem("Warung Nasi Kampus - Bangi", "Food", "🍚", restaurantId = 3),
+            SearchItem("Kedai Burger Pelajar", "Food", "🍔", restaurantId = 4),
+
+            // Lokasi Bangi / UKM (Rides)
+            SearchItem("Bangi Gateway", "Ride", "🚗"),
+            SearchItem("Bangi Sentral", "Ride", "🚗"),
+            SearchItem("KTM UKM Bangi", "Ride", "🚆"),
+            SearchItem("Kolej Pendeta Za'ba (KPZ)", "Ride", "📍"),
+            SearchItem("Kolej Ibrahim Yaakub (KIY)", "Ride", "📍"),
+            SearchItem("Pusanika UKM", "Ride", "📍"),
+            SearchItem("FTSM UKM", "Ride", "📍"),
+
+            // Kerja / Gig (SDG 8)
+            SearchItem("Part-time Barista Bangi", "Ride", "💼"),
+            SearchItem("Remote API Jobs (Live)", "Remote", "🌐"),
+            SearchItem("Freelance Gig", "Ride", "💻")
+        )
+    }
+
+    val filteredSuggestions = if (searchInput.isBlank()) {
+        emptyList()
+    } else {
+        allSuggestions.filter {
+            it.title.contains(searchInput, ignoreCase = true) ||
+                    it.category.contains(searchInput, ignoreCase = true)
+        }
+    }
 
     Box(
         modifier = Modifier
@@ -83,11 +129,29 @@ fun GrabKampusHome(
                 searchInput = searchInput,
                 onSearchChange = { searchInput = it },
                 resultText = resultText,
+                suggestions = filteredSuggestions,
+                onSuggestionClick = { item ->
+                    searchInput = item.title
+                    resultText = "Opening: ${item.title}"
+                    when {
+                        item.restaurantId != null -> onOpenMenu(item.restaurantId)
+                        item.category == "Remote" -> onServiceClick("Remote")
+                        else -> onDestinationSelected(item.title)
+                    }
+                },
                 onSearchClick = {
-                    resultText = if (searchInput.isBlank()) {
-                        "Please enter a destination or gig"
+                    val firstMatch = filteredSuggestions.firstOrNull()
+                    if (searchInput.isBlank()) {
+                        resultText = "Please enter a destination or gig"
+                    } else if (firstMatch != null) {
+                        resultText = "Opening: ${firstMatch.title}"
+                        when {
+                            firstMatch.restaurantId != null -> onOpenMenu(firstMatch.restaurantId)
+                            firstMatch.category == "Remote" -> onServiceClick("Remote")
+                            else -> onDestinationSelected(firstMatch.title)
+                        }
                     } else {
-                        "Searching for: $searchInput"
+                        resultText = "No match for: $searchInput"
                     }
                 },
                 onProfileClick = onAccountClick
@@ -124,10 +188,12 @@ fun GrabKampusHome(
 }
 
 @Composable
-fun Header(
+private fun Header(
     searchInput: String,
     onSearchChange: (String) -> Unit,
     resultText: String,
+    suggestions: List<SearchItem>,
+    onSuggestionClick: (SearchItem) -> Unit,
     onSearchClick: () -> Unit,
     onProfileClick: () -> Unit
 ) {
@@ -188,7 +254,7 @@ fun Header(
                 TextField(
                     value = searchInput,
                     onValueChange = onSearchChange,
-                    placeholder = { Text("Search jobs, rides, food...") },
+                    placeholder = { Text("Search Bangi, burger, gigs...") },
                     singleLine = true,
                     shape = MaterialTheme.shapes.medium,
                     colors = TextFieldDefaults.colors(
@@ -208,6 +274,52 @@ fun Header(
                     modifier = Modifier.padding(start = 8.dp)
                 ) {
                     Text("Search", fontWeight = FontWeight.Bold)
+                }
+            }
+
+            // Dropdown cadangan carian (muncul bila pengguna mula menaip)
+            if (suggestions.isNotEmpty()) {
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 6.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surface
+                    )
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        suggestions.take(5).forEachIndexed { index, item ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { onSuggestionClick(item) }
+                                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(item.emoji, fontSize = 18.sp)
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = item.title,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = item.category,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                            if (index < suggestions.take(5).lastIndex) {
+                                HorizontalDivider(
+                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                                )
+                            }
+                        }
+                    }
                 }
             }
 
