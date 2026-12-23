@@ -162,11 +162,12 @@ fun GrabKampusApp(
             )
         }
 
-        // 8. ACCOUNT
+        // 8. ACCOUNT (Dengan Edit Profile)
         composable(Routes.ACCOUNT) {
             AccountScreen(
                 profile = profile,
                 onTopUp = viewModel::topUp,
+                onUpdateProfile = viewModel::updateProfile,
                 onBack = { navController.popBackStack() }
             )
         }

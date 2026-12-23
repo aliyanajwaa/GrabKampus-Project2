@@ -170,4 +170,20 @@ class GrabKampusViewModel(application: Application) : AndroidViewModel(applicati
     fun topUp(amount: Double) {
         _profile.update { it.copy(walletBalance = it.walletBalance + amount) }
     }
+
+    fun updateProfile(
+        name: String,
+        phone: String,
+        email: String,
+        college: String
+    ) {
+        _profile.update {
+            it.copy(
+                name = name.ifBlank { it.name },
+                phone = phone,
+                email = email,
+                college = college
+            )
+        }
+    }
 }

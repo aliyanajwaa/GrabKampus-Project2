@@ -38,6 +38,9 @@ data class Cart(
 data class UserProfile(
     val name: String = "Aliya Najwa",
     val matric: String = "A212086",
+    val phone: String = "011-51103531",
+    val email: String = "a212086@siswa.ukm.edu.my",
+    val college: String = "Kolej Burhanuddin Helmi",
     val walletBalance: Double = 50.0,
     val ordersPlaced: Int = 0
 )
